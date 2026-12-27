@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R16 Assembler · cpu v1.2 + Z</title>
+<style>
+:root{color-scheme:dark;--bg:#101215;--panel:#181b20;--editor:#14171b;--stroke:#30343b;--text:#f2f4f7;--muted:#a2abb9;--green:#a4f09c;--purple:#c2afff;--blue:#85ccff;--orange:#ffc582;--err:#ff9697;--mono:Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:var(--bg);font:14px/1.5 system-ui,sans-serif}
+main{width:min(1440px,94%);margin:auto;padding:26px 0}
+header,.bar,.actions,.brand,.status,.title,footer{display:flex;align-items:center;gap:10px}
+header,.bar,.status,footer{justify-content:space-between}
+header{margin-bottom:24px;flex-wrap:wrap}
+svg{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75}
+.logo{width:36px;height:36px;color:var(--green)}
+h1,h2,h3,p{margin:0}
+h1{font-size:22px;letter-spacing:-.7px;font-weight:650}
+h2{font-size:15px;letter-spacing:-.2px;font-weight:600}
+h3{font-size:14px;margin:18px 0 6px}
+button,select{font:500 13px system-ui;color:var(--text);background:#20242a;border:1px solid #383d46;cursor:pointer;border-radius:7px;min-height:34px;padding:7px 12px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button:hover,select:hover{background:#2b3038;border-color:#57616d}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.primary{color:#112010;background:var(--green);font-weight:650;border-color:transparent;padding:10px 18px;font-size:14px}
+.primary:hover{background:#befab6}
+button:disabled{opacity:.42;cursor:default}
+.small{color:var(--muted);font:12px var(--mono)}
+.tag{background:#23272d;color:#c0c9d6;border:1px solid #363b43;padding:4px 8px;border-radius:5px}
+.actions{gap:8px;flex-wrap:wrap}
+.work{display:grid;grid-template-columns:1fr 1.06fr;gap:16px}
+section,dialog{background:var(--panel);border:1px solid var(--stroke);border-radius:12px;min-width:0;overflow:hidden}
+.bar{min-height:60px;padding:10px 17px;border-bottom:1px solid var(--stroke);flex-wrap:wrap}
+.title svg{color:var(--muted)}
+.status{padding:10px 17px;min-height:41px;border-top:1px solid var(--stroke);color:var(--muted);font:12px var(--mono);flex-wrap:wrap}
+#result{color:var(--green)}
+#result.bad{color:var(--err)}
+.pane{height:clamp(345px,45vh,630px);background:var(--editor);position:relative;overflow:auto;scrollbar-color:#484e57 transparent}
+.editor{overflow:hidden}
+textarea,#paint,#numbers{font:15px/26px var(--mono);tab-size:4;white-space:pre;position:absolute;margin:0;padding:16px 14px;inset:0;overflow:hidden;border:0;outline:0;letter-spacing:0;font-variant-ligatures:none}
+#numbers{width:49px;color:#788392;text-align:right;background:#16191e;border-right:1px solid #282e35;padding-right:12px;padding-left:0;user-select:none}
+#paint,textarea{left:49px}
+textarea{background:transparent;resize:none;color:transparent;caret-color:white;overflow:auto;width:calc(100% - 49px);height:100%;scrollbar-color:#464d57 transparent}
+textarea::selection{background:#628ac85c}
+textarea:focus{box-shadow:inset 0 0 0 1px #506150}
+#paint{pointer-events:none}
+.op{color:var(--purple)}.reg{color:var(--blue)}.val{color:var(--orange)}.comment{color:#889787}.label{color:var(--green)}
+#numbers .bad{color:var(--err);font-weight:bold}
+.head,.row{display:grid;grid-template-columns:62px 183px minmax(100px,1fr);align-items:center;padding:0 17px;text-align:left}
+.head{font:11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:1px;background:#1a1e23;height:35px;position:sticky;top:0;z-index:1;border-bottom:1px solid var(--stroke)}
+.row{height:34px;width:100%;border:0;border-bottom:1px solid #24282e;border-radius:0;font:14px var(--mono);background:none;outline-offset:-2px}
+.row:hover{background:#232930}
+.row[aria-pressed=true]{background:#22322a;box-shadow:inset 3px 0 var(--green)}
+.row span:first-child{color:#8e99a7}
+.row span:nth-child(2){color:#e2e8ef;letter-spacing:.7px}
+.row[aria-pressed=true] span:nth-child(2){color:var(--green)}
+.row span:last-child{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:#c1c8d1;font-size:13px}
+.row.auto span:last-child{color:#90a298}
+.error,.empty{display:block;color:var(--muted);padding:16px}
+.error{width:100%;text-align:left;color:var(--err);background:none;border:0;border-bottom:1px solid var(--stroke);border-radius:0;font:14px var(--mono)}
+#inspector{margin-top:16px}
+#inspector .bar{min-height:52px}
+#selection{font:14px var(--mono);color:var(--green)}
+#bits{display:grid;grid-template-columns:repeat(8,1fr);padding:10px 6px 12px}
+.field{padding:8px 13px;min-width:0;display:grid;gap:5px}
+.field small{display:flex;justify-content:space-between;align-items:center;gap:4px;color:#bac2ce;font:12px var(--mono)}
+.field small span{font-size:10px;color:#88929e}
+.field b{font:16px var(--mono);color:#909ba9}
+.field.on b{color:var(--green)}
+.field.on small{color:#ecf0f5}
+.strip{display:flex;gap:2px;height:5px}
+.strip i{flex:1;background:#353c44;border-radius:1px}
+.strip i.high{background:var(--green)}
+footer{color:var(--muted);margin:15px 2px;font-size:13px;flex-wrap:wrap}
+code{font:13px var(--mono);color:var(--green)}
+dialog{width:min(680px,95vw);padding:0;color:var(--text);max-height:88vh;overflow-y:auto}
+dialog::backdrop{background:#04060ac9}
+dialog .bar{position:sticky;top:0;background:var(--panel)}
+.guide{padding:5px 22px 24px;color:#c7cdd5;line-height:1.65}
+.guide h3{color:white}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:7px 0;border-bottom:1px solid var(--stroke)}
+td:first-child{padding-right:18px;color:var(--purple);font:13px var(--mono)}
+#toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#e8f6e5;color:#182315;border-radius:7px;padding:10px 18px;font-weight:600;z-index:3}
+[hidden]{display:none!important}
+@media(max-width:1150px){#bits{grid-template-columns:repeat(5,1fr)}.head,.row{grid-template-columns:53px 162px minmax(70px,1fr)}.bar{padding:10px 12px}.row{font-size:13px}.actions{gap:5px}}
+@media(max-width:940px){.work{grid-template-columns:1fr}.pane{height:330px}#bits{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:640px){main{padding:14px 0}.brand{margin-bottom:6px}header{margin-bottom:14px}.head,.row{grid-template-columns:43px 144px minmax(55px,1fr);padding:0 9px}.row span:nth-child(2){letter-spacing:0}#bits{grid-template-columns:repeat(2,1fr)}.bar{gap:8px}button,select{font-size:12px;padding:6px 8px}textarea,#paint,#numbers{font-size:14px}.status{gap:8px}.tag{font-size:11px}h1{font-size:20px}.primary{padding:8px 10px}.field{padding:8px}}
+@media(forced-colors:active){textarea{color:CanvasText}#paint{display:none}}
+</style></head>
+<body>
+<main>
+<header>
+<div class="brand">
+<svg class="logo" viewBox="0 0 32 32"><rect x="5" y="5" width="22" height="22" rx="4"/><path d="M10 1v4m6-4v4m6-4v4M10 27v4m6-4v4m6-4v4M1 10h4m-4 6h4m-4 6h4m22-12h4m-4 6h4m-4 6h4M10 12l4 4-4 4m7 0h5"/></svg>
+<h1>R16 Assembler</h1><span class="tag small">cpu v1.2 + Z</span>
+</div>
+<div class="actions">
+<button id="help"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Instruction guide</button>
+<button class="primary" id="download"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Download ROM</button>
+</div>
+</header>
+<div class="work">
+<section>
+<div class="bar"><div class="title"><svg viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-4-13-3 16"/></svg><h2>Source</h2></div>
+<div class="actions"><select id="examples" aria-label="Load example"><option value="">Examples</option><option value="compare">Compare + jump</option><option value="math">Arithmetic + RAM</option><option value="jump">Jump to label</option><option value="count">Counter loop</option><option value="original">Original ROM</option><option value="blank">Blank file</option></select>
+<button id="open">Open</button><input id="file" type="file" accept=".asm,.s,.txt" hidden>
+<button id="save">Save .asm</button></div></div>
+<div class="pane editor"><pre id="numbers" aria-hidden="true"></pre><pre id="paint" aria-hidden="true"></pre><textarea aria-label="Assembly source" id="src" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
+<div class="status"><span id="result" role="status"></span><span id="position"></span></div>
+</section>
+<section>
+<div class="bar"><div class="title"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9v6m4-6v6m5-6v6"/></svg><h2>ROM listing</h2></div>
+<button id="copy" title="Copy hex words without the file header"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16H3V3h13v1"/></svg>Copy hex</button></div>
+<div class="pane" id="list" aria-label="Assembled ROM words"><div class="head"><span>Addr</span><span>64-bit word</span><span>Instruction</span></div><div id="rows"></div></div>
+<div class="status"><span id="size"></span><span>v3.0 hex words plain</span></div>
+</section>
+</div>
+<section id="inspector">
+<div class="bar"><div class="title"><h2>Control signals</h2><span class="small" id="address"></span></div><span id="selection"></span></div>
+<div id="bits"></div>
+</section>
+<footer><span>For CMP and JZ, open the upgraded <code>cpu</code> in Logisim, right-click its ROM, choose <strong>Load Image…</strong> and select the .hex file. Reset the simulation and enable ticks.</span><span class="small">16 registers · 64-bit ROM</span></footer>
+</main>
+<dialog id="guide"><div class="bar"><h2>Instruction guide</h2><button id="close">Close</button></div>
+<div class="guide">
+<h3>Writing a program</h3>
+<p>Use R0 through R15. R0 is writable. Put the destination first for register operations. Each edit updates the ROM. Click a word to inspect its control signals. CMP and JZ require the upgraded cpu circuit with WRITE_Z on bit 21 and JZ on bit 20. The bars show bits from high to low, with ones in green.</p>
+<h3>Instructions</h3>
+<table>
+<tr><td>LI R0, 7</td><td>Load a 16-bit value. LDI, SET, CONST and MOVI also work.</td></tr>
+<tr><td>MOV R1, R0</td><td>Copy a register. MOV also accepts an immediate.</td></tr>
+<tr><td>ADD R2, R0, R1</td><td>R2 = R0 + R1. ADD R2, R1 adds R1 to R2.</td></tr>
+<tr><td>SUB R2, R0, R1</td><td>R2 = R0 − R1.</td></tr>
+<tr><td>MUL R2, R0, R1</td><td>Keep the low 16 bits of the product.</td></tr>
+<tr><td>DIV R2, R0, R1</td><td>Unsigned integer quotient of R0 divided by R1.</td></tr>
+<tr><td>STORE R2, [0x10]</td><td>Write R2 to RAM. STORE [0x10], R2 also works.</td></tr>
+<tr><td>LOAD R3, [0x10]</td><td>Read RAM into R3. LD and ST are short forms.</td></tr>
+<tr><td>CMP R0, R1</td><td>Subtract R1 from R0 without changing either register. Save Z = 1 if equal, 0 otherwise. Only CMP changes Z among the named instructions.</td></tr>
+<tr><td>JZ equal</td><td>Jump to the target if Z = 1. Adds a NOP in the delay slot. Use CMP before testing Z.</td></tr>
+<tr><td>JMP loop</td><td>Jump to an absolute ROM address or label. Emits a NOP in the delay slot.</td></tr>
+<tr><td>JMP.D loop</td><td>Manual delay slot. The next word executes once before the target. Supply that word yourself.</td></tr>
+<tr><td>NOP</td><td>One zero word. No state change except advancing fetch.</td></tr>
+<tr><td>HALT</td><td>Stop the PC and instruction register. Reset to run again.</td></tr>
+<tr><td>.equ buf, 0x20</td><td>Define a numeric constant. No ROM space used.</td></tr>
+<tr><td>.word 0x210000000E000000</td><td>Insert a raw 64-bit word without any padding.</td></tr>
+</table>
+<h3>Syntax and limits</h3>
+<p>Names ignore case. Commas and address brackets are optional. Use decimal, 0xFF, 0FFh or 0b1111. Values range from −32768 to 65535. Negative values use two’s complement. Use <code>;</code> or <code>//</code> for comments. Write a label as <code>loop:</code> on its own or before an instruction.</p>
+<p>ROM and RAM have separate 16-bit addresses. Both start at zero. Numeric jump targets use the actual word addresses in the listing, shown in hex. No HALT is added. JMP and JZ each insert an extra NOP.</p>
+<h3>Loading the program</h3>
+<p>Save .asm keeps your editable source. Download ROM saves a Logisim .hex image. Open the circuit named <code>cpu</code> and load that image into its ROM. Reset simulation, then enable ticks. The first rising edge fetches the first instruction. Copy hex gives only the words for pasting into the memory editor at address 0000.</p>
+</div></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+// cpu v1.2 + Z. Field name, least significant bit, width, description.
+const fields = [
+ ["MUXALU",62,2,"ALU function"],["EN",61,1,"Enable register write"],
+ ["SEL",57,4,"Destination register"],["DSEL",54,3,"Register input"],
+ ["MUX1SEL",50,4,"First source register"],["MUX2SEL",46,4,"Second source register"],
+ ["SKIPSEL",45,1,"Load program counter"],["RAMDSEL",43,2,"RAM write source"],
+ ["STORE",42,1,"RAM write enable"],["LOAD",41,1,"RAM output enable"],
+ ["X",25,16,"Immediate value"],["XSEL",23,2,"Immediate route"],
+ ["HALT",22,1,"Stop fetch"],["WRITE_Z",21,1,"Store the zero test"],["JZ",20,1,"Jump if Z is set"],["Unused",0,20,"No connection"]
+];
+const hex=(n,width=4)=>n.toString(16).toUpperCase().padStart(width,"0");
+function pack(values){
+ let word=0n;
+ for(const [name,shift,width] of fields){
+  const n=BigInt(values[name]??0);
+  if(n<0n||n>=(1n<<BigInt(width)))throw Error("Overflow in "+name);
+  word|=n<<BigInt(shift);
+ }
+ return word;
+}
+function literal(t){
+ if(!/^[+-]?(?:0x[0-9a-f]+|0b[01]+|[0-9]+|[0-9][0-9a-f]*h)$/i.test(t))return null;
+ let s=t.replace(/^[+-]/,"");
+ if(/h$/i.test(s))s="0x"+s.slice(0,-1);
+ if(/^0b/i.test(s)&&!/^[01]+$/i.test(s.slice(2)))return null;
+ return BigInt(s)*(t.startsWith("-")?-1n:1n);
+}
+const aliases=new Map(Object.entries({LDI:"LI",SET:"LI",CONST:"LI",MOVI:"LI",LD:"LOAD",ST:"STORE",JUMP:"JMP",HLT:"HALT",WORD:".WORD",RAW:".WORD"}));
+const arith=["ADD","SUB","MUL","DIV"];
+const usage=new Map(Object.entries({
+ LI:"Rd, value", MOV:"Rd, Rs", ADD:"Rd, Ra, Rb",SUB:"Rd, Ra, Rb",MUL:"Rd, Ra, Rb",DIV:"Rd, Ra, Rb",
+ LOAD:"Rd, [address]",STORE:"Rs, [address]",CMP:"Ra, Rb",JZ:"target",JMP:"target","JMP.D":"target",HALT:"",NOP:"",".WORD":"value",".EQU":"name, value"
+}));
+function assemble(source){
+ const symbols=new Map(),entries=[],errors=[],rows=[];
+ let pc=0;
+ function define(name,value){
+  if(!/^[a-z_]\w*$/i.test(name)||/^r\d+$/i.test(name))throw Error("Invalid symbol "+name);
+  if(symbols.has(name))throw Error("Duplicate symbol "+name);
+  symbols.set(name,value);
+ }
+ const lines=source.split(/\r?\n/);
+ for(let i=0;i<lines.length;i++){
+  const line=i+1;
+  let code=lines[i].replace(/;.*|\/\/.*|^\s*#.*/,"").trim();
+  try{
+   const lab=code.match(/^([a-z_]\w*)\s*:/i);
+   if(lab){
+    if(pc>=65536)throw Error("Label outside ROM");
+    define(lab[1].toUpperCase(),BigInt(pc)); code=code.slice(lab[0].length).trim();
+   }
+   if(!code)continue;
+   const [key,...rest]=code.toUpperCase().split(/\s+/);
+   const op=aliases.get(key)||key;
+   if(!usage.has(op))throw Error("Unknown instruction "+key);
+   const tail=rest.join(" ").replace(/\[\s*([^\s\[\]]+)\s*\]/g,"[$1]");
+   if(/^,|,\s*,|,$/.test(tail))throw Error("Missing operand near comma");
+   const args=tail?tail.split(/\s*,\s*|\s+/):[];
+   if(arith.includes(op)&&args.length===2)args.unshift(args[0]);
+   const syntax=usage.get(op);
+   if((syntax?syntax.split(",").length:0)!==args.length)throw Error("Expected "+(op+" "+syntax).trim());
+   if(op===".EQU"){
+    const v=literal(args[1]);
+    if(v===null)throw Error("Use a numeric constant in .equ");
+    define(args[0],v);continue;
+   }
+   const size=(op==="JMP"||op==="JZ")?2:1;
+   if(pc+size>65536)throw Error("Program exceeds 65,536 ROM words");
+   entries.push({line,pc,op,args,code});pc+=size;
+  }catch(e){errors.push({line,msg:e.message});if(errors.length>=100)break;}
+ }
+ for(const ins of entries){
+  const {line,op,args,pc}=ins;
+  function reg(t){
+   if(!/^R(?:[0-9]|1[0-5])$/.test(t))throw Error("Expected R0–R15, got "+t);
+   return Number(t.slice(1));
+  }
+  function value(t,bits=16,address=false){
+   t=t.replace(/^#/,"");
+   const n=symbols.get(t)??literal(t);
+   if(n===null)throw Error("Unknown symbol or invalid number "+t);
+   const limit=1n<<BigInt(bits);
+   if(n<(address?0n:-(limit/2n))||n>=limit)throw Error(t+" is outside the "+bits+"-bit "+(address?"address":"value")+" range");
+   return BigInt.asUintN(bits,n);
+  }
+  function addr(t){return value(t.replace(/^\[(.+)\]$/,"$1"),16,true)}
+  try{
+   let [d,a,b]=args, f={},raw;
+   if(arith.includes(op))f={MUXALU:arith.indexOf(op),EN:1,SEL:reg(d),MUX1SEL:reg(a),MUX2SEL:reg(b)};
+   else switch(op){
+    case "MOV":
+     if(/^R\d+$/.test(a)){f={EN:1,SEL:reg(d),DSEL:1,MUX1SEL:reg(a)};break;}
+     // Immediate MOV is equivalent to LI.
+    case "LI": f={EN:1,SEL:reg(d),DSEL:4,X:value(a)};break;
+    case "LOAD": f={EN:1,SEL:reg(d),DSEL:3,LOAD:1,X:addr(a),XSEL:2};break;
+    case "STORE":
+     if(d.startsWith("[")||(!/^R\d+$/.test(d)&&/^R\d+$/.test(a)))[d,a]=[a,d];
+     f={MUX1SEL:reg(d),RAMDSEL:1,STORE:1,X:addr(a),XSEL:2};break;
+    case "CMP": f={MUXALU:1,MUX1SEL:reg(d),MUX2SEL:reg(a),WRITE_Z:1};break;
+    case "JZ": f={JZ:1,X:value(d,16,true),XSEL:1};break;
+    case "JMP":case "JMP.D": f={SKIPSEL:1,X:value(d,16,true),XSEL:1};break;
+    case "NOP":break;
+    case "HALT":f={HALT:1};break;
+    case ".WORD":raw=value(d,64);break;
+    default:throw Error("Unsupported instruction "+op);
+   }
+   rows.push({...ins,word:raw??pack(f)});
+   if(op==="JMP"||op==="JZ")rows.push({line,pc:pc+1,word:0n,op:"NOP",code:"NOP  ·  delay slot",auto:true});
+  }catch(e){errors.push({line,msg:e.message});}
+ }
+ errors.sort((a,b)=>a.line-b.line);
+ return {rows:errors.length?[]:rows,errors};
+}
+function words(rows){return rows.map(r=>hex(r.word,16)).join("\n")}
+function rom(rows){return "v3.0 hex words plain\n"+words(rows)+"\n"}
+const examples={
+ compare:`; Try 7 and 8 in R1. Reset before each run.
+LI    R0, 7
+LI    R1, 7
+LI    R2, 1        ; assume equal
+
+CMP   R0, R1       ; Z = 1 if equal
+JZ    done         ; assembler adds NOP
+LI    R2, 2        ; different
+
+done:
+HALT`,
+ math:`; Multiply 7 by 6 and read it back from RAM
+.equ  result, 0x10
+
+LI    R0, 7
+LI    R1, 6
+MUL   R2, R0, R1    ; R2 = 42
+
+STORE R2, [result]
+LOAD  R3, [result]  ; R3 = 0x002A
+HALT`,
+ jump:`; Jump over the second assignment
+LI    R0, 42
+JMP   done
+LI    R0, 99        ; skipped
+
+done:
+MOV   R15, R0       ; R15 = 42
+HALT`,
+ count:`; R0 counts up until it wraps at 65536
+LI    R0, 0
+LI    R1, 1
+
+loop:
+ADD   R0, R0, R1
+JMP   loop`,
+ original:`; Exact eight words in the supplied cpu ROM
+NOP
+LI    R0, 7
+NOP
+NOP
+.word 0x00000C0000000000  ; write R0 to RAM[0]
+NOP
+NOP
+.word 0x00000A0000000000  ; read RAM[0], EN off`,
+ blank:""
+};
+const $=id=>document.getElementById(id);
+const src=$("src"),list=$("list"),body=$("rows");
+let build,selected=0,name="compare",baseline="",notice,windowStart=-1;
+function flash(s){
+ clearTimeout(notice);$("toast").textContent=s;$("toast").hidden=false;
+ notice=setTimeout(()=>$("toast").hidden=true,2400);
+}
+function download(data,ext){
+ const link=document.createElement("a");
+ link.href=URL.createObjectURL(new Blob([data],{type:"text/plain;charset=utf-8"}));
+ link.download=name+ext;document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+}
+function escapeHTML(t){return t.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")}
+function syntax(line){
+ const safe=escapeHTML(line);
+ return safe.replace(/;.*|\/\/.*|^\s*#.*|[a-z_]\w*:|\.?\b[a-z_]\w*(?:\.d)?\b|[+-]?\b\d\w*\b/gi,t=>{
+  const u=t.toUpperCase();
+  const c=/^\s*[;\/#]/.test(t)?"comment":t.endsWith(":")?"label":/^R\d+$/.test(u)?"reg":usage.has(u)||aliases.has(u)?"op":/^[+\-\d]/.test(t)?"val":"";
+  return c?'<span class="'+c+'">'+t+'</span>':t;
+ });
+}
+function syncScroll(){
+ $("numbers").scrollTop=src.scrollTop;
+ $("paint").scrollTop=src.scrollTop;$("paint").scrollLeft=src.scrollLeft;
+}
+function displaySource(){
+ const lines=src.value.split("\n"),bad=new Set(build.errors.map(e=>e.line));
+ $("numbers").innerHTML=lines.map((_,i)=>bad.has(i+1)?'<span class="bad">'+(i+1)+'</span>':String(i+1)).join("\n")+"\n ";
+ $("paint").innerHTML=(lines.length>4000?escapeHTML(src.value):lines.map(syntax).join("\n"))+"\n ";
+ syncScroll();
+}
+function inspect(){
+ const row=build.rows[selected];
+ $("selection").textContent=row?row.code:"";
+ $("address").textContent=row?"@ "+hex(row.pc):"";
+ $("bits").innerHTML=fields.map(([title,shift,w,desc])=>{
+  const n=Number(((row?.word??0n)>>BigInt(shift))&((1n<<BigInt(w))-1n));
+  const binary=n.toString(2).padStart(w,"0");
+  const val=!row?"—":title==="X"?"0x"+hex(n):String(n);
+  const range=w===1?String(shift):(shift+w-1)+"–"+shift;
+  return '<div class="field '+(n?"on":"")+'" title="'+desc+' · '+binary+'"><small>'+title+'<span>'+range+'</span></small><b>'+val+'</b><div class="strip">'+[...binary].map(v=>'<i class="'+(v==="1"?"high":"")+'"></i>').join("")+'</div></div>';
+ }).join("");
+}
+function selectWord(i,scroll){
+ selected=i;
+ if(scroll){
+  const pos=i*34;
+  if(pos<list.scrollTop)list.scrollTop=pos;
+  else if(pos+69>list.scrollTop+list.clientHeight)list.scrollTop=pos+69-list.clientHeight;
+  listing();
+ }
+ body.querySelectorAll("[data-pc]").forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.pc)===i));
+ inspect();
+}
+function listing(){
+ if(!build.rows.length)return;
+ const start=Math.max(0,Math.floor(list.scrollTop/34)-10);
+ if(start===windowStart)return;
+ windowStart=start;
+ const end=Math.min(build.rows.length,start+Math.ceil(list.clientHeight/34)+22);
+ body.style.paddingTop=(start*34)+"px";body.style.paddingBottom=((build.rows.length-end)*34)+"px";
+ body.innerHTML=build.rows.slice(start,end).map(r=>'<button class="row '+(r.auto?"auto":"")+'" data-pc="'+r.pc+'" aria-pressed="'+(selected===r.pc)+'" title="Source line '+r.line+'"><span>'+hex(r.pc)+'</span><span>'+hex(r.word,16)+'</span><span>'+escapeHTML(r.code)+'</span></button>').join("");
+}
+function position(follow=true){
+ const prefix=src.value.slice(0,src.selectionStart);
+ const line=prefix.split("\n").length;
+ $("position").textContent="Ln "+line+" · Col "+(prefix.length-prefix.lastIndexOf("\n"));
+ if(follow&&build.rows.length){
+  const idx=build.rows.findIndex(r=>r.line===line);
+  if(idx>=0&&idx!==selected)selectWord(idx,true);
+ }
+}
+function compile(){
+ build=assemble(src.value);
+ const {rows,errors}=build;
+ displaySource();
+ $("result").className=errors.length?"bad":"";
+ $("result").textContent=errors.length?errors.length+" error"+(errors.length===1?"":"s"):rows.length?"✓ Assembled":"Ready";
+ $("download").disabled=$("copy").disabled=!rows.length;
+ $("size").textContent=rows.length.toLocaleString("en-US")+" / 65,536 words";
+ windowStart=-1;body.style.padding="0";body.replaceChildren();
+ selected=Math.min(selected,Math.max(0,rows.length-1));
+ if(errors.length){
+  for(const e of errors){
+   const b=document.createElement("button");b.className="error";b.dataset.line=e.line;
+   b.textContent="Line "+e.line+" · "+e.msg;body.append(b);
+  }
+ }else if(!rows.length)body.innerHTML='<span class="empty">Write an instruction to see its ROM word here.</span>';
+ else listing();
+ inspect();position();
+}
+function replaceSource(text,file){
+ if(src.value!==baseline&&!confirm("Replace your edited source? Save the .asm first if you want to keep it."))return;
+ name=file;src.value=text;baseline=src.value;selected=0;
+ src.setSelectionRange(0,0);src.scrollTop=src.scrollLeft=list.scrollTop=0;compile();
+}
+function focusLine(n,focus){
+ const lines=src.value.split("\n");
+ let offset=0;for(let i=0;i<n-1;i++)offset+=lines[i].length+1;
+ if(focus)src.focus();
+ src.setSelectionRange(offset,offset+lines[n-1].length);
+ const top=(n-1)*26;
+ if(top<src.scrollTop||top+56>src.scrollTop+src.clientHeight)src.scrollTop=Math.max(0,top-src.clientHeight/2);
+ position(false);
+}
+body.onclick=e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.line){focusLine(Number(b.dataset.line),true);return;}
+ const i=Number(b.dataset.pc);focusLine(build.rows[i].line,false);selectWord(i,false);
+};
+list.onscroll=listing;
+window.onresize=()=>{windowStart=-1;listing();syncScroll()};
+src.oninput=compile;src.onscroll=syncScroll;
+src.onclick=src.onkeyup=()=>position();
+src.onkeydown=e=>{
+ if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();src.setRangeText("    ",src.selectionStart,src.selectionEnd,"end");compile();}
+};
+$("examples").onchange=e=>{const key=e.target.value;if(key)replaceSource(examples[key],key==="blank"?"program":key);e.target.value=""};
+$("open").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{replaceSource(await file.text(),file.name.replace(/\.[^.]*$/,"")||"program")}catch{flash("Could not read the file.")}
+ e.target.value="";
+};
+$("save").onclick=()=>{download(src.value,".asm");baseline=src.value};
+$("download").onclick=()=>{if(build.rows.length)download(rom(build.rows),".hex")};
+$("copy").onclick=async()=>{
+ const data=words(build.rows);if(!data)return;
+ try{await navigator.clipboard.writeText(data)}
+ catch{
+  const area=document.createElement("textarea");area.value=data;document.body.append(area);area.select();
+  let ok=false;try{ok=document.execCommand("copy")}catch{}area.remove();
+  if(!ok){flash("Clipboard unavailable. Use Download ROM.");return;}
+ }
+ flash("Copied hex words");
+};
+$("help").onclick=()=>$("guide").showModal();$("close").onclick=()=>$("guide").close();
+window.addEventListener("keydown",e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();$("save").click()}
+ if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();$("download").click()}
+});
+window.addEventListener("beforeunload",e=>{if(src.value!==baseline){e.preventDefault();e.returnValue=""}});
+replaceSource(examples.compare,"compare");
+</script></body></html>
